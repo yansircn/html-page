@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>报价系统</title>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <style>
 /* 全局重置与基础 */
 * {
@@ -366,6 +367,36 @@ tr:active {
   white-space: nowrap;
   text-align: left;
 }
+/* 报价清单内容区 - 浅绿色层次感 */
+#quotationContent {
+  background: #eef7f0;
+  border-radius: 10px;
+  padding: 14px;
+}
+#quotationContent .table-wrap {
+  background: #f4faf5;
+  border-radius: 8px;
+  padding: 8px 6px;
+  border: 1px solid #d4ebe0;
+}
+#quotationContent table {
+  background: transparent;
+}
+#quotationContent th {
+  background: #d8f0de;
+  color: #2d6a4f;
+  border-bottom: 2px solid #b8e0c4;
+}
+#quotationContent td {
+  border-bottom: 1px solid #d4ebe0;
+  color: #333;
+}
+#quotationContent tbody tr:nth-child(even) {
+  background: #edf6ef;
+}
+#quotationContent tbody tr:nth-child(odd) {
+  background: #f7fcf8;
+}
 /* 添加商品 - 动态行 */
 #addItemContainer {
   display: flex;
@@ -420,6 +451,80 @@ tr:active {
 }
 .add-item-row input[type="number"] {
   min-width: 0;
+}
+.combobox-wrap-inline {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.combobox-wrap-inline input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 20px;
+  font-size: 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #fff;
+  box-sizing: border-box;
+}
+.combobox-wrap-inline input[readonly] {
+  color: #333;
+}
+.combobox-wrap-inline input:not([readonly]) {
+  border-color: #4a90d9;
+}
+.combobox-wrap-inline .combobox-arrow-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  font-size: 10px;
+  color: #999;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.combobox-wrap-inline:hover .combobox-arrow-btn,
+.combobox-wrap-inline input:focus ~ .combobox-arrow-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+.combobox-wrap-inline .combobox-arrow-btn:active {
+  color: #666;
+}
+.combobox-wrap-inline .combobox-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 160px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  z-index: 20;
+  display: none;
+  box-sizing: border-box;
+}
+.combobox-wrap-inline .combobox-list.open {
+  display: block;
+}
+.combobox-wrap-inline .combobox-list .combobox-option {
+  padding: 6px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.combobox-wrap-inline .combobox-list .combobox-option:hover,
+.combobox-wrap-inline .combobox-list .combobox-option.active {
+  background: #e8f0fe;
 }
 .row-del-btn {
   padding: 6px 8px;
@@ -581,19 +686,31 @@ tr:active {
 /* 报价清单（第三栏） */
 .quote-list-summary {
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 2px solid #eee;
+  padding: 12px 10px;
+  background: #d8f0de;
+  border-radius: 8px;
+  border: 1px solid #b8e0c4;
 }
 .quote-list-summary .summary-row {
   display: flex;
   justify-content: space-between;
   padding: 8px 0;
   font-size: 15px;
+  border-bottom: 1px dashed #c0dac8;
+}
+.quote-list-summary .summary-row:last-child {
+  border-bottom: none;
 }
 .quote-list-summary .summary-row.total {
   font-size: 16px;
   font-weight: 700;
-  color: #e74c3c;
+  color: #c0392b;
+}
+.quote-list-summary .summary-row span:first-child {
+  padding-left: 2em;
+}
+.quote-list-summary .summary-row span:last-child {
+  padding-right: 2em;
 }
 .empty-tip {
   text-align: center;
@@ -979,8 +1096,15 @@ const DB_NAME = (function () {
   path = path.replace(/^\//, '');
   // 将目录分隔符 / 替换为 _
   path = path.replace(/\//g, '_');
-  // 限制长度避免数据库名过长
-  if (path.length > 50) path = path.slice(0, 50);
+  // 限制长度：超过50字符时用哈希，避免截取导致不同路径冲突
+  if (path.length > 50) {
+    let hash = 0;
+    for (let i = 0; i < path.length; i++) {
+      hash = ((hash << 5) - hash) + path.charCodeAt(i);
+      hash |= 0;
+    }
+    path = 'h' + Math.abs(hash).toString(36);
+  }
   return path ? 'AnchorQuoteDB_' + path : 'AnchorQuoteDB';
 })();
 const DB_VERSION = 2;
@@ -1017,108 +1141,99 @@ function getStore(name, mode = 'readonly') {
   return db.transaction(name, mode).objectStore(name);
 }
 
-function putProduct(product) {
+// 通用 IDB 请求 Promise 封装
+function idbReq(req) {
   return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PRODUCTS, 'readwrite').put(product);
-    req.onsuccess = () => resolve();
+    req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+}
+
+// 批量写入商品（单事务，大幅提升导入性能）
+function bulkPutProducts(products) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PRODUCTS, 'readwrite');
+    const store = tx.objectStore(STORE_PRODUCTS);
+    products.forEach(p => store.put(p));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// 批量写入商品并处理覆盖逻辑（单事务）
+function bulkImportProducts(items) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_PRODUCTS, 'readwrite');
+    const store = tx.objectStore(STORE_PRODUCTS);
+    const index = store.index('codeModel');
+    let pending = items.length;
+    if (pending === 0) { resolve(); return; }
+    items.forEach(item => {
+      const getReq = index.get([item.code, item.model]);
+      getReq.onsuccess = () => {
+        const existing = getReq.result;
+        const id = existing ? existing.id : `${item.code}_${item.model}`;
+        store.put({ id, ...item });
+        pending--;
+        if (pending === 0) { /* wait for tx.oncomplete */ }
+      };
+      getReq.onerror = () => reject(getReq.error);
+    });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function putProduct(product) {
+  return idbReq(getStore(STORE_PRODUCTS, 'readwrite').put(product)).then(() => {});
 }
 
 function getAllProducts() {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PRODUCTS).getAll();
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PRODUCTS).getAll());
 }
 
 function getProductsByCode(code) {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PRODUCTS).index('code').getAll(code);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PRODUCTS).index('code').getAll(code));
 }
 
 function getProductByCodeModel(code, model) {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PRODUCTS).index('codeModel').get([code, model]);
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PRODUCTS).index('codeModel').get([code, model]));
 }
 
 function clearProducts() {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PRODUCTS, 'readwrite').clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PRODUCTS, 'readwrite').clear()).then(() => {});
 }
 
 function clearPromo() {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PROMO, 'readwrite').clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PROMO, 'readwrite').clear()).then(() => {});
 }
 
 function saveRates(rates) {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PROMO, 'readwrite').put({ key: 'rates', ...rates });
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PROMO, 'readwrite').put({ key: 'rates', ...rates })).then(() => {});
 }
 
 function getRates() {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PROMO).get('rates');
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PROMO).get('rates')).then(r => r || null);
 }
 
 function deleteProduct(id) {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_PRODUCTS, 'readwrite').delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_PRODUCTS, 'readwrite').delete(id)).then(() => {});
 }
 
 function saveQuoteToDB(quote) {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_SAVED_QUOTES, 'readwrite').put(quote);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_SAVED_QUOTES, 'readwrite').put(quote)).then(() => {});
 }
 
 function getAllSavedQuotes() {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_SAVED_QUOTES).getAll();
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_SAVED_QUOTES).getAll());
 }
 
 function deleteSavedQuote(id) {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_SAVED_QUOTES, 'readwrite').delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_SAVED_QUOTES, 'readwrite').delete(id)).then(() => {});
 }
 
 function clearSavedQuotes() {
-  return new Promise((resolve, reject) => {
-    const req = getStore(STORE_SAVED_QUOTES, 'readwrite').clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
+  return idbReq(getStore(STORE_SAVED_QUOTES, 'readwrite').clear()).then(() => {});
 }
 
 // ===================== app.js =====================
@@ -1217,27 +1332,9 @@ function updateProductCount() {
   document.getElementById('productCount').textContent = allProducts.length;
 }
 
-// 更新编号下拉（动态行）
+// 更新编号下拉（动态行）- combobox 模式下选项按需获取，此处仅刷新商品计数
 function updateCodeDatalist() {
-  const codes = [...new Set(allProducts.map(p => p.code))].sort();
-  // 更新所有动态行的编号下拉
-  document.querySelectorAll('#addItemContainer .row-code').forEach(sel => {
-    const currentVal = sel.value;
-    sel.innerHTML = '<option value="">选择</option>';
-    codes.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c;
-      opt.textContent = c;
-      sel.appendChild(opt);
-    });
-    if (codes.includes(currentVal)) {
-      sel.value = currentVal;
-    }
-    // 恢复编号后重新拉取型号列表
-    if (sel.value) {
-      sel.dispatchEvent(new Event('change'));
-    }
-  });
+  // combobox 的 fillCodeList 每次展开时从 allProducts 实时获取，无需手动更新
 }
 
 // 导入
@@ -1300,12 +1397,8 @@ function setupImport() {
         });
       }
 
-      // 覆盖逻辑：同编号+同型号覆盖
-      for (const item of toImport) {
-        const existing = await getProductByCodeModel(item.code, item.model);
-        const id = existing ? existing.id : `${item.code}_${item.model}`;
-        await putProduct({ id, ...item });
-      }
+      // 覆盖逻辑：同编号+同型号覆盖（单事务批量写入）
+      await bulkImportProducts(toImport);
 
       await loadProducts();
       showLog(log, `成功导入 ${toImport.length} 条商品`, 'success');
@@ -1461,9 +1554,7 @@ function setupNewProduct() {
   }
 
   codeInput.addEventListener('change', syncNameByCode);
-  codeInput.addEventListener('blur', syncNameByCode);
   modelInput.addEventListener('change', syncPriceByModel);
-  modelInput.addEventListener('blur', syncPriceByModel);
 
   saveBtn.addEventListener('click', async () => {
     const code = codeInput.value.trim();
@@ -1532,6 +1623,13 @@ function setupNewProduct() {
 let platformRate = 5;
 let salesRate = 1;
 
+// 更新费率标签（仅在费率变化时调用，避免 recalcQuote 重复设置）
+function updateRateLabels() {
+  document.getElementById('platformFeeLabel').textContent = '平台扣点（' + platformRate + '%）';
+  document.getElementById('salesFeeLabel').textContent = '销售提成（' + salesRate + '%）';
+  document.getElementById('currentRates').textContent = '平台扣点：' + platformRate + '%，销售提成：' + salesRate + '%';
+}
+
 function setupRates() {
   const saveBtn = document.getElementById('saveRatesBtn');
   const log = document.getElementById('ratesLog');
@@ -1546,9 +1644,7 @@ function setupRates() {
     platformRate = pRate;
     salesRate = sRate;
     await saveRates({ platformRate: pRate, salesRate: sRate });
-    document.getElementById('platformFeeLabel').textContent = '平台扣点（' + pRate + '%）';
-    document.getElementById('salesFeeLabel').textContent = '销售提成（' + sRate + '%）';
-    document.getElementById('currentRates').textContent = '平台扣点：' + pRate + '%，销售提成：' + sRate + '%';
+    updateRateLabels();
     recalcQuote();
     showLog(log, '费率已保存', 'success');
   });
@@ -1562,10 +1658,7 @@ async function loadRates() {
     document.getElementById('platformRate').value = platformRate;
     document.getElementById('salesRate').value = salesRate;
   }
-  // 初始化时更新费率标签
-  document.getElementById('platformFeeLabel').textContent = '平台扣点（' + platformRate + '%）';
-  document.getElementById('salesFeeLabel').textContent = '销售提成（' + salesRate + '%）';
-  document.getElementById('currentRates').textContent = '平台扣点：' + platformRate + '%，销售提成：' + salesRate + '%';
+  updateRateLabels();
 }
 
 // 备份与恢复
@@ -1609,9 +1702,7 @@ function setupBackupRestore() {
       }
       if (!confirm('恢复数据将覆盖当前所有商品和费率设置，是否继续？')) return;
       await clearProducts();
-      for (const p of data.products) {
-        await putProduct(p);
-      }
+      await bulkPutProducts(data.products);
       await clearPromo();
       if (data.rates) {
         await saveRates({ key: 'rates', ...data.rates });
@@ -1672,7 +1763,7 @@ function setupQuote() {
   });
 
   // 创建一行商品输入组（信息行 + 输入行）
-  function createAddRow(skipAutoLoad) {
+  function createAddRow(skipAutoLoad, defaultCode, defaultModel, defaultQty) {
     const group = document.createElement('div');
     group.className = 'add-item-group';
     group.innerHTML = `
@@ -1683,16 +1774,24 @@ function setupQuote() {
         <span class="info-cell"><span class="info-label">单件利润</span><span class="info-value info-profit profit">—</span></span>
       </div>
       <div class="add-item-row">
-        <select class="row-code"><option value="">编号</option></select>
-        <select class="row-model"><option value="">型号</option></select>
-        <input type="number" class="row-qty" min="0" value="1" placeholder="数量" />
+        <div class="combobox-wrap-inline combobox-code">
+          <input class="row-code" placeholder="编号" autocomplete="off" readonly />
+          <button class="combobox-arrow-btn" type="button">▾</button>
+          <div class="combobox-list"></div>
+        </div>
+        <div class="combobox-wrap-inline combobox-model">
+          <input class="row-model" placeholder="型号" autocomplete="off" readonly />
+          <button class="combobox-arrow-btn" type="button">▾</button>
+          <div class="combobox-list"></div>
+        </div>
+        <input type="number" class="row-qty" min="0" value="${defaultQty != null ? defaultQty : 0}" placeholder="数量" />
         <input type="number" class="row-price" step="0.01" min="0" placeholder="单价" />
         <button class="row-del-btn">删除</button>
       </div>
     `;
 
-    const codeSel = group.querySelector('.row-code');
-    const modelSel = group.querySelector('.row-model');
+    const codeInput = group.querySelector('.row-code');
+    const modelInput = group.querySelector('.row-model');
     const qtyInput = group.querySelector('.row-qty');
     const priceInput = group.querySelector('.row-price');
     const delBtn = group.querySelector('.row-del-btn');
@@ -1700,99 +1799,142 @@ function setupQuote() {
     const infoCost = group.querySelector('.info-cost');
     const infoFreight = group.querySelector('.info-freight');
     const infoProfit = group.querySelector('.info-profit');
+    const codeList = group.querySelector('.combobox-code .combobox-list');
+    const modelList = group.querySelector('.combobox-model .combobox-list');
 
-    // 填充编号下拉
-    const codes = [...new Set(allProducts.map(p => p.code))].sort();
-    codes.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c;
-      opt.textContent = c;
-      codeSel.appendChild(opt);
-    });
-    // 默认选中上次选择的编号
-    if (lastSelectedCode && codes.includes(lastSelectedCode)) {
-      codeSel.value = lastSelectedCode;
+    // 通用 combobox 工厂：单击展开全部、双击输入、hover 显示箭头
+    function createCombobox(input, listEl, wrapSelector, getOptions, onSelect) {
+      let options = [];
+      function fillList(filter) {
+        options = getOptions();
+        listEl.innerHTML = '';
+        const f = (filter || '').toLowerCase();
+        options.forEach(val => {
+          if (f && !val.toLowerCase().includes(f)) return;
+          const div = document.createElement('div');
+          div.className = 'combobox-option';
+          div.textContent = val;
+          div.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            input.value = val;
+            closeList();
+            onSelect(val);
+          });
+          listEl.appendChild(div);
+        });
+      }
+      function openList() { fillList(''); listEl.classList.add('open'); }
+      function closeList() { listEl.classList.remove('open'); }
+      function setOptions(opts) { options = opts; }
+
+      input.addEventListener('click', () => { if (input.readOnly) openList(); });
+      input.addEventListener('dblclick', () => {
+        input.readOnly = false;
+        input.focus();
+        input.select();
+        closeList();
+      });
+      input.addEventListener('input', () => {
+        if (!input.readOnly) {
+          fillList(input.value);
+          if (!listEl.classList.contains('open')) listEl.classList.add('open');
+        }
+      });
+      input.addEventListener('blur', () => {
+        setTimeout(() => { closeList(); input.readOnly = true; }, 150);
+      });
+      group.querySelector(wrapSelector + ' .combobox-arrow-btn').addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        if (listEl.classList.contains('open')) { closeList(); } else { openList(); }
+        input.focus();
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { closeList(); onSelect(input.value); }
+      });
+      return { fillList, openList, closeList, setOptions, getOptions: () => options };
     }
 
-    // 编号变化：加载型号、显示品名、清空价格信息
-    codeSel.addEventListener('change', async () => {
-      freightOverridden = false;
-      const code = codeSel.value.trim();
-      if (code) lastSelectedCode = code;
-      // 清空型号和价格（保留"型号"占位符）
-      modelSel.innerHTML = '<option value="">型号</option>';
+    // 编号 combobox
+    const codeCb = createCombobox(codeInput, codeList, '.combobox-code',
+      () => [...new Set(allProducts.map(p => p.code))].sort(),
+      (val) => onCodeChange(val)
+    );
+
+    // 型号 combobox（选项由 onCodeChange 动态设置）
+    const modelCb = createCombobox(modelInput, modelList, '.combobox-model',
+      () => modelCb.getOptions(),
+      (val) => onModelChange(val)
+    );
+
+    // 清空价格信息的公共函数
+    function clearPriceInfo() {
       priceInput.value = '';
       infoCost.textContent = '—';
       infoFreight.textContent = '—';
       infoProfit.textContent = '—';
+    }
+
+    // 编号变化处理：保持型号不变
+    async function onCodeChange(code, forceModel) {
+      freightOverridden = false;
+      if (code) lastSelectedCode = code;
+      const prevModel = forceModel || modelInput.value;
+      clearPriceInfo();
       if (!code) {
         infoName.textContent = '—';
+        modelCb.setOptions([]);
+        recalcQuote();
         return;
       }
       const products = await getProductsByCode(code);
-      // 防止异步竞态：若编号已改变则丢弃本次结果
-      if (codeSel.value.trim() !== code) return;
-      modelSel.innerHTML = '<option value="">型号</option>';
-      products.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.model;
-        opt.textContent = p.model;
-        modelSel.appendChild(opt);
-      });
-      // 显示品名
+      if (codeInput.value.trim() !== code) return;
+      modelCb.setOptions(products.map(p => p.model));
       if (products.length > 0) {
         infoName.textContent = products[0].name || '—';
       } else {
         infoName.textContent = '—';
       }
-      // 自动选中第一个型号，触发型号change
-      if (products.length > 0) {
-        modelSel.value = products[0].model;
-        modelSel.dispatchEvent(new Event('change'));
+      let targetModel = prevModel;
+      if (!targetModel || !modelCb.getOptions().includes(targetModel)) {
+        targetModel = modelCb.getOptions().length > 0 ? modelCb.getOptions()[0] : '';
       }
+      modelInput.value = targetModel;
+      onModelChange(targetModel);
       recalcQuote();
-    });
+    }
 
-    // 型号变化：显示进价/运费送装、填充单价默认值、计算利润
-    modelSel.addEventListener('change', async () => {
+    // 型号变化处理
+    async function onModelChange(model) {
       freightOverridden = false;
-      const code = codeSel.value.trim();
-      const model = modelSel.value;
+      const code = codeInput.value.trim();
       if (!code || !model) {
-        priceInput.value = '';
-        infoCost.textContent = '—';
-        infoFreight.textContent = '—';
-        infoProfit.textContent = '—';
+        clearPriceInfo();
         recalcQuote();
         return;
       }
       const product = await getProductByCodeModel(code, model);
-      // 防止异步竞态：若型号已改变则丢弃本次结果
-      if (modelSel.value !== model) return;
+      if (modelInput.value !== model) return;
       if (product) {
         infoCost.textContent = formatMoneyNoSymbolInt(product.cost || 0);
         infoFreight.textContent = formatMoneyNoSymbolInt(product.freight || 0);
-        // 单价默认填充活动价
         priceInput.value = product.activePrice || '';
       } else {
-        infoCost.textContent = '—';
-        infoFreight.textContent = '—';
-        priceInput.value = '';
+        clearPriceInfo();
       }
       calcRowProfit();
       recalcQuote();
-    });
+    }
 
     // 数量变化：重算合计
     qtyInput.addEventListener('input', () => {
       freightOverridden = false;
-      recalcQuote();
+      recalcQuoteDebounced();
     });
 
     // 单价变化：重新计算剩余利润 + 合计
     priceInput.addEventListener('input', () => {
       calcRowProfit();
-      recalcQuote();
+      recalcQuoteDebounced();
     });
 
     // 计算当前行剩余利润 = 单价 - 进价 - 运费送装
@@ -1822,9 +1964,10 @@ function setupQuote() {
 
     container.appendChild(group);
 
-    // 如果有默认编号，触发change加载型号（还原时跳过，手动设置）
-    if (codeSel.value && !skipAutoLoad) {
-      codeSel.dispatchEvent(new Event('change'));
+    // 如果有默认编号，触发加载（还原时跳过，手动设置）
+    if (defaultCode && !skipAutoLoad) {
+      codeInput.value = defaultCode;
+      onCodeChange(defaultCode, defaultModel);
     }
 
     return group;
@@ -1836,8 +1979,8 @@ function setupQuote() {
     freightOverridden = false;
     for (const item of quote.items) {
       const group = createAddRow(true); // 跳过自动加载
-      const codeSel = group.querySelector('.row-code');
-      const modelSel = group.querySelector('.row-model');
+      const codeInput = group.querySelector('.row-code');
+      const modelInput = group.querySelector('.row-model');
       const qtyInput = group.querySelector('.row-qty');
       const priceInput = group.querySelector('.row-price');
       const infoName = group.querySelector('.info-name');
@@ -1846,24 +1989,18 @@ function setupQuote() {
       const infoProfit = group.querySelector('.info-profit');
 
       // 设置编号
-      codeSel.value = item.code;
+      codeInput.value = item.code;
       if (item.code) lastSelectedCode = item.code;
 
-      // 从内存数据同步填充型号下拉
+      // 从内存数据同步填充型号选项
       const products = allProducts.filter(p => p.code === item.code);
-      modelSel.innerHTML = '<option value="">型号</option>';
-      products.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.model;
-        opt.textContent = p.model;
-        modelSel.appendChild(opt);
-      });
+      // 价格等信息使用保存的数据直接恢复，型号值直接设置到输入框
 
       // 设置品名
       infoName.textContent = item.name || (products.length > 0 ? products[0].name : '—');
 
       // 设置型号
-      modelSel.value = item.model;
+      modelInput.value = item.model;
 
       // 设置进价、运费送装（直接从保存的数据取，不依赖异步查询）
       infoCost.textContent = formatMoneyNoSymbolInt(item.cost || 0);
@@ -1894,17 +2031,70 @@ function setupQuote() {
     recalcQuote();
   });
 
-  favorInput.addEventListener('input', recalcQuote);
+  favorInput.addEventListener('input', recalcQuoteDebounced);
 
-  // 初始化：创建第一行
-  createAddRow();
+  // 默认6行初始数据
+  const defaultRows = [
+    { code: '01', model: '1.6米' },
+    { code: '00', model: '伯爵椅' },
+    { code: '00', model: '闪电椅' },
+    { code: '00', model: '菠萝椅' },
+    { code: '99', model: '2000瓦电磁炉（送锅）' },
+    { code: '99', model: '800瓦电磁炉（送锅）' }
+  ];
+  // 恢复初始6行状态
+  function resetToDefaultRows() {
+    container.innerHTML = '';
+    freightOverridden = false;
+    defaultRows.forEach(row => {
+      createAddRow(false, row.code, row.model, 0);
+    });
+    recalcQuote();
+    document.getElementById('favorPrice').value = '';
+  }
 
-  // 生成报价清单弹窗
+  // 初始化：创建默认6行
+  resetToDefaultRows();
+
+  // 生成报价清单弹窗 + 截图到剪贴板（仅PC端）
   const showQuotationBtn = document.getElementById('showQuotationBtn');
-  showQuotationBtn.addEventListener('click', () => {
+  // 判断是否为移动设备（手机/平板）
+  function isMobileDevice() {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+      || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1024);
+  }
+  showQuotationBtn.addEventListener('click', async () => {
     renderQuotation();
-    document.getElementById('quotationModal').classList.add('active');
+    const modal = document.getElementById('quotationModal');
+    modal.classList.add('active');
     history.pushState({ modal: true }, '', location.href);
+
+    // 移动设备跳过截图复制（剪贴板无法粘贴图片）
+    if (isMobileDevice()) {
+      showLog(saveQuoteLog, '移动设备已生成报价清单，请手动截图', 'success');
+      return;
+    }
+
+    // PC端：截图并复制到剪贴板
+    const quotationContent = document.getElementById('quotationContent');
+    try {
+      // 等待弹窗渲染完成
+      await new Promise(resolve => setTimeout(resolve, 300));
+      const canvas = await html2canvas(quotationContent, {
+        backgroundColor: '#eef7f0',
+        scale: 2,
+        useCORS: true,
+        logging: false
+      });
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      await navigator.clipboard.write([
+        new ClipboardItem({ 'image/png': blob })
+      ]);
+      showLog(saveQuoteLog, '报价清单截图已复制到剪贴板，可直接粘贴到聊天软件', 'success');
+    } catch (err) {
+      console.error('截图复制失败：', err);
+      showLog(saveQuoteLog, '截图复制失败，请尝试手动截图', 'error');
+    }
   });
 
   // 保存清单
@@ -1938,13 +2128,8 @@ function setupQuote() {
         favorPrice: (!isNaN(favor) && favor > 0) ? favor : null
       };
       await saveQuoteToDB(quote);
-      // 保存后清空行，回到初始状态
-      container.innerHTML = '';
-      freightOverridden = false;
-      const newGroup = createAddRow(true);
-      newGroup.querySelector('.row-code').value = '';
-      recalcQuote();
-      document.getElementById('favorPrice').value = '';
+      // 保存后回到初始6行状态
+      resetToDefaultRows();
       await loadSavedQuotes();
       showLog(saveQuoteLog, '清单已保存', 'success');
     } catch (err) {
@@ -1961,12 +2146,7 @@ function setupQuote() {
       return;
     }
     if (!confirm('确定清空当前清单？已保存的清单不会被删除。')) return;
-    container.innerHTML = '';
-    freightOverridden = false;
-    const newGroup = createAddRow(true);
-    newGroup.querySelector('.row-code').value = '';
-    recalcQuote();
-    document.getElementById('favorPrice').value = '';
+    resetToDefaultRows();
     showLog(saveQuoteLog, '当前清单已清空', 'success');
   });
 }
@@ -1980,63 +2160,91 @@ function renderQuoteTable() {
 function collectQuoteItemsFromRows() {
   const items = [];
   const groups = document.querySelectorAll('#addItemContainer .add-item-group');
+  let itemId = Date.now();
   groups.forEach(group => {
-    const codeSel = group.querySelector('.row-code');
-    const modelSel = group.querySelector('.row-model');
-    const qtyInput = group.querySelector('.row-qty');
-    const priceInput = group.querySelector('.row-price');
-    const code = codeSel ? codeSel.value.trim() : '';
-    const model = modelSel ? modelSel.value : '';
-    const qty = parseInt(qtyInput ? qtyInput.value : '', 10);
-    if (!code || !model) return;
-    if (!qty || qty < 1) return;
-    const unitPrice = parseFloat(priceInput ? priceInput.value : '');
+    const codeEl = group.querySelector('.row-code');
+    const modelEl = group.querySelector('.row-model');
+    const qtyEl = group.querySelector('.row-qty');
+    const priceEl = group.querySelector('.row-price');
+    if (!codeEl || !modelEl || !qtyEl) return;
+    const code = codeEl.value.trim();
+    const model = modelEl.value;
+    const qty = parseInt(qtyEl.value, 10);
+    if (!code || !model || !qty || qty < 1) return;
+    const unitPrice = parseFloat(priceEl ? priceEl.value : '');
     const activePrice = (!isNaN(unitPrice) && unitPrice > 0) ? unitPrice : 0;
-    const amount = activePrice * qty;
-    // 从信息行读取进价和运费送装
-    const cost = parseFloat(group.querySelector('.info-cost').textContent) || 0;
-    const freight = parseFloat(group.querySelector('.info-freight').textContent) || 0;
-    const name = group.querySelector('.info-name').textContent;
+    const costEl = group.querySelector('.info-cost');
+    const freightEl = group.querySelector('.info-freight');
+    const nameEl = group.querySelector('.info-name');
     items.push({
-      id: Date.now() + Math.random(),
+      id: ++itemId,
       code,
-      name: name !== '—' ? name : '',
+      name: nameEl && nameEl.textContent !== '—' ? nameEl.textContent : '',
       model,
       qty,
-      cost,
-      freight,
+      cost: parseFloat(costEl ? costEl.textContent : '0') || 0,
+      freight: parseFloat(freightEl ? freightEl.textContent : '0') || 0,
       activePrice,
-      amount
+      amount: activePrice * qty
     });
   });
   return items;
 }
 
+// 缓存 DOM 引用，避免 recalcQuote 每次都查询
+let recalcDomCache = null;
+function getRecalcDom() {
+  if (!recalcDomCache) {
+    recalcDomCache = {
+      freightInput: document.getElementById('sumFreight'),
+      favorPrice: document.getElementById('favorPrice'),
+      sumAmount: document.getElementById('sumAmount'),
+      sumCost: document.getElementById('sumCost'),
+      platformFee: document.getElementById('platformFee'),
+      anchorFee: document.getElementById('anchorFee'),
+      profit: document.getElementById('profit')
+    };
+  }
+  return recalcDomCache;
+}
+
+// 防抖：避免频繁输入时重复计算
+let recalcTimer = null;
+function recalcQuoteDebounced() {
+  if (recalcTimer) clearTimeout(recalcTimer);
+  recalcTimer = setTimeout(recalcQuote, 50);
+}
+
 function recalcQuote() {
   quoteItems = collectQuoteItemsFromRows();
-  const sumAmount = Math.floor(quoteItems.reduce((s, i) => s + i.amount, 0));
-  const sumCost = Math.floor(quoteItems.reduce((s, i) => s + i.cost * i.qty, 0));
-  // 运费送装合计 = 每行运费送装 × 数量（向下取整）
-  const calculatedFreight = Math.floor(quoteItems.reduce((s, i) => s + i.freight * i.qty, 0));
-  // 运费送装输入框：未被用户手动修改时自动填充计算值
-  const freightInput = document.getElementById('sumFreight');
-  if (!freightOverridden) {
-    freightInput.value = calculatedFreight;
+  // 单次遍历计算所有合计
+  let sumAmount = 0, sumCost = 0, calculatedFreight = 0;
+  for (let i = 0; i < quoteItems.length; i++) {
+    const item = quoteItems[i];
+    sumAmount += item.amount;
+    sumCost += item.cost * item.qty;
+    calculatedFreight += item.freight * item.qty;
   }
-  const sumFreight = Math.floor(parseFloat(freightInput.value) || 0);
-  const favor = parseFloat(document.getElementById('favorPrice').value);
+  sumAmount = Math.floor(sumAmount);
+  sumCost = Math.floor(sumCost);
+  calculatedFreight = Math.floor(calculatedFreight);
+
+  const dom = getRecalcDom();
+  if (!freightOverridden) {
+    dom.freightInput.value = calculatedFreight;
+  }
+  const sumFreight = Math.floor(parseFloat(dom.freightInput.value) || 0);
+  const favor = parseFloat(dom.favorPrice.value);
   const base = (!isNaN(favor) && favor > 0) ? Math.floor(favor) : sumAmount;
   const platformFee = Math.floor(base * (platformRate / 100));
   const anchorFee = Math.floor(base * (salesRate / 100));
   const profit = base - sumCost - sumFreight - platformFee - anchorFee;
 
-  document.getElementById('sumAmount').textContent = formatMoneyInt(sumAmount);
-  document.getElementById('sumCost').textContent = formatMoneyInt(sumCost);
-  document.getElementById('platformFeeLabel').textContent = '平台扣点（' + platformRate + '%）';
-  document.getElementById('salesFeeLabel').textContent = '销售提成（' + salesRate + '%）';
-  document.getElementById('platformFee').textContent = formatMoneyInt(platformFee);
-  document.getElementById('anchorFee').textContent = formatMoneyInt(anchorFee);
-  document.getElementById('profit').textContent = formatMoneyInt(profit);
+  dom.sumAmount.textContent = formatMoneyInt(sumAmount);
+  dom.sumCost.textContent = formatMoneyInt(sumCost);
+  dom.platformFee.textContent = formatMoneyInt(platformFee);
+  dom.anchorFee.textContent = formatMoneyInt(anchorFee);
+  dom.profit.textContent = formatMoneyInt(profit);
 }
 
 // 渲染报价清单（第三栏）
@@ -2065,9 +2273,9 @@ function renderQuotation() {
   const favor = parseFloat(document.getElementById('favorPrice').value);
 
   html += '<div class="quote-list-summary">';
-  html += `<div class="summary-row"><span>合计金额</span><span>${formatMoney(sumAmount)}</span></div>`;
+  html += `<div class="summary-row"><span>合计金额</span><span>¥${sumAmount.toFixed(1)}</span></div>`;
   if (!isNaN(favor) && favor > 0) {
-    html += `<div class="summary-row"><span>优惠价</span><span>${formatMoney(favor)}</span></div>`;
+    html += `<div class="summary-row"><span>优惠价</span><span>¥${favor.toFixed(1)}</span></div>`;
   }
   html += '</div>';
 
