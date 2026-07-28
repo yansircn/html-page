@@ -1,0 +1,2181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>报价系统</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <style>
+/* 全局重置与基础 */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f5f6fa;
+  color: #222;
+  -webkit-text-size-adjust: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+button, select, input, textarea {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  background: #f5f6fa;
+  padding-bottom: 70px;
+  -webkit-overflow-scrolling: touch;
+  overflow-y: auto;
+}
+
+/* 头部 */
+.app-header {
+  background: #4a90d9;
+  color: #fff;
+  padding: 16px;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+.app-header h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+/* 底部导航栏 */
+.tab-bar {
+  display: flex;
+  background: #fff;
+  border-top: 1px solid #e5e5e5;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  z-index: 10;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+.tab-btn {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  background: #fff;
+  font-size: 13px;
+  color: #999;
+  cursor: pointer;
+  transition: color 0.1s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.tab-btn .tab-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+.tab-btn.active {
+  color: #4a90d9;
+  font-weight: 600;
+}
+
+/* 面板 */
+.tab-panel {
+  display: none;
+  padding: 12px;
+}
+.tab-panel.active {
+  display: block;
+}
+
+/* 卡片 */
+.card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card h2 {
+  margin: 0 0 12px 0;
+  font-size: 16px;
+  color: #333;
+}
+
+/* 表单 */
+.form-row {
+  margin-bottom: 12px;
+}
+.form-row.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-row.inline label {
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+.form-row.inline input {
+  flex: 1;
+}
+.form-row label {
+  display: block;
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 6px;
+}
+.form-row input,
+.form-row select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fafafa;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.form-row input:focus,
+.form-row select:focus {
+  outline: none;
+  border-color: #4a90d9;
+  background: #fff;
+}
+.form-row select[multiple] {
+  height: 140px;
+  background: #fafafa;
+}
+
+/* 新增商品两列表单 */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.form-grid .form-row {
+  margin-bottom: 0;
+}
+.form-grid .form-row.full {
+  grid-column: 1 / -1;
+}
+.form-grid .form-row input[readonly] {
+  background: #eef1f5;
+  color: #555;
+}
+
+/* 自定义下拉组合框 */
+.combobox-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.combobox-wrap input {
+  flex: 1;
+  padding-right: 36px;
+}
+.combobox-arrow {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: #999;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  z-index: 2;
+}
+.combobox-arrow:active {
+  background: #e8e8e8;
+}
+.combobox-panel {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 100;
+  margin-top: 2px;
+}
+.combobox-panel.open {
+  display: block;
+}
+.combobox-option {
+  padding: 10px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  border-bottom: 1px solid #f5f5f5;
+}
+.combobox-option:last-child {
+  border-bottom: none;
+}
+.combobox-option:hover,
+.combobox-option.active {
+  background: #e8f0fe;
+  color: #1a73e8;
+}
+.combobox-empty {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #aaa;
+  text-align: center;
+}
+
+/* 按钮 */
+.btn {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.1s;
+  margin-top: 8px;
+}
+.btn.primary {
+  background: #4a90d9;
+  color: #fff;
+}
+.btn.secondary {
+  background: #f0f0f0;
+  color: #333;
+}
+.btn.danger {
+  background: #ff6b6b;
+  color: #fff;
+}
+.btn.purple {
+  background: #7c3aed;
+  color: #fff;
+}
+.btn:active {
+  opacity: 0.7;
+}
+
+.quote-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.quote-actions .btn {
+  flex: 1;
+  font-size: 13px;
+  padding: 10px 6px;
+}
+
+/* 提示 */
+.hint {
+  font-size: 12px;
+  color: #999;
+  margin: 4px 0 10px 0;
+}
+
+/* 日志 */
+.log {
+  margin-top: 10px;
+  font-size: 13px;
+  min-height: 20px;
+}
+.log.success { color: #2ecc71; }
+.log.error { color: #e74c3c; }
+
+/* 统计 */
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  font-size: 14px;
+  color: #555;
+}
+.stat-row .stat-num {
+  font-size: 20px;
+  font-weight: 700;
+  color: #4a90d9;
+}
+
+/* 分割线 */
+.divider {
+  height: 1px;
+  background: #eee;
+  margin: 16px 0;
+}
+
+/* 表格 */
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  table-layout: auto;
+}
+th, td {
+  padding: 8px 4px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+  white-space: nowrap;
+}
+th {
+  background: #f8f9fa;
+  color: #666;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+}
+tr:active {
+  background: #f5f8fc;
+}
+/* 报价清单栏表格自适应 - 全部左对齐 */
+#quotation table th,
+#quotation table td {
+  white-space: nowrap;
+  text-align: left;
+}
+/* 添加商品 - 动态行 */
+#addItemContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.add-item-group {
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  padding: 8px;
+  background: #fafafa;
+}
+.add-item-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: #888;
+}
+.add-item-info .info-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.add-item-info .info-label {
+  color: #aaa;
+  font-size: 10px;
+}
+.add-item-info .info-value {
+  color: #555;
+  font-weight: 600;
+}
+.add-item-info .info-value.profit {
+  color: #e74c3c;
+}
+.add-item-row {
+  display: grid;
+  grid-template-columns: 0.7fr 2.2fr 0.5fr 0.7fr auto;
+  gap: 4px;
+  align-items: center;
+}
+.add-item-row select,
+.add-item-row input {
+  font-size: 12px;
+  padding: 6px 4px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #fff;
+  width: 100%;
+  min-width: 0;
+}
+.add-item-row input[type="number"] {
+  min-width: 0;
+}
+.row-del-btn {
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  background: #ff6b6b;
+  color: #fff;
+  white-space: nowrap;
+}
+.add-row-btn {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 1px dashed #4a90d9;
+  border-radius: 8px;
+  background: #fff;
+  color: #4a90d9;
+  font-size: 13px;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+/* 操作按钮 */
+.action-btn {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  background: #ff6b6b;
+  color: #fff;
+}
+
+/* 汇总卡片 */
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.summary-grid .summary-cell {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: #f7f9fc;
+  border-left: 3px solid #b0c4de;
+}
+.summary-grid .summary-cell .cell-label {
+  color: #7a8a99;
+  font-weight: 500;
+}
+.summary-grid .summary-cell .cell-value {
+  font-weight: 700;
+  font-size: 14px;
+}
+/* 成本/支出类：蓝灰色 */
+.summary-grid .summary-cell.cell-cost {
+  border-left-color: #4a90d9;
+  background: #f0f6ff;
+}
+.summary-grid .summary-cell.cell-cost .cell-value {
+  color: #2c6fbb;
+}
+/* 扣费类：橙色 */
+.summary-grid .summary-cell.cell-fee {
+  border-left-color: #f0a040;
+  background: #fff8ef;
+}
+.summary-grid .summary-cell.cell-fee .cell-value {
+  color: #d97a1a;
+}
+/* 金额类：绿色 */
+.summary-grid .summary-cell.cell-amount {
+  border-left-color: #5cb85c;
+  background: #f0faf0;
+}
+.summary-grid .summary-cell.cell-amount .cell-value {
+  color: #3d8b3d;
+}
+/* 利润类：红色突出 */
+.summary-grid .summary-cell.cell-profit {
+  border-left-color: #e74c3c;
+  background: #fef0ef;
+}
+.summary-grid .summary-cell.cell-profit .cell-label {
+  color: #c0392b;
+  font-weight: 600;
+}
+.summary-grid .summary-cell.cell-profit .cell-value {
+  color: #e74c3c;
+  font-size: 16px;
+}
+/* 可编辑数值输入框（合计运费送装） */
+.summary-grid .summary-cell .cell-value-input {
+  font-weight: 700;
+  font-size: 14px;
+  width: 80px;
+  padding: 4px 8px;
+  border: 1px solid #b0c4de;
+  border-radius: 4px;
+  background: #fff;
+  text-align: right;
+  color: #2c6fbb;
+}
+.summary-grid .summary-cell .cell-value-input:focus {
+  outline: none;
+  border-color: #4a90d9;
+  box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.15);
+}
+.summary-favor {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f5f0fa;
+  border-left: 3px solid #9b59b6;
+  margin-bottom: 8px;
+}
+.summary-favor label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #7d3c98;
+}
+.summary-favor input {
+  width: 120px;
+  padding: 6px 10px;
+  border: 1px solid #d5b8e6;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #fff;
+  text-align: right;
+}
+.summary-favor input:focus {
+  outline: none;
+  border-color: #9b59b6;
+  box-shadow: 0 0 0 2px rgba(155, 89, 182, 0.15);
+}
+.summary-card .summary-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 14px;
+}
+.summary-card .summary-row.highlight {
+  font-size: 16px;
+  font-weight: 700;
+  color: #e74c3c;
+  border-bottom: none;
+  margin-top: 4px;
+}
+
+/* 报价清单（第三栏） */
+.quote-list-summary {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px solid #eee;
+}
+.quote-list-summary .summary-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 15px;
+}
+.quote-list-summary .summary-row.total {
+  font-size: 16px;
+  font-weight: 700;
+  color: #e74c3c;
+}
+.empty-tip {
+  text-align: center;
+  color: #999;
+  padding: 40px 0;
+  font-size: 14px;
+}
+/* 全屏弹窗 */
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #f5f6fa;
+  z-index: 100;
+  flex-direction: column;
+}
+.modal.active {
+  display: flex;
+}
+.modal-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+  background: #4a90d9;
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 101;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+.modal-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.modal-close {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  -webkit-transform: translateY(-50%);
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.modal-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 已保存清单 */
+.saved-list {
+  margin-top: 8px;
+}
+.saved-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.saved-item:active {
+  background: #e9ecef;
+}
+.saved-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.saved-item-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+.saved-item-meta {
+  font-size: 12px;
+  color: #999;
+}
+.saved-item-amount {
+  font-size: 15px;
+  font-weight: 600;
+  color: #4a90d9;
+}
+.saved-item-delete {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  background: #ff6b6b;
+  color: #fff;
+  margin-left: 8px;
+}
+.saved-item-rename {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  background: #4a90d9;
+  color: #fff;
+  margin-left: 8px;
+}
+
+/* 促销展示 */
+.promo-display {
+  font-size: 14px;
+  color: #555;
+  line-height: 1.6;
+}
+
+/* 文件输入美化 */
+input[type="file"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px dashed #ccc;
+  border-radius: 8px;
+  background: #fafafa;
+  font-size: 13px;
+}
+
+/* 活动价复选框列表 */
+.promo-checkbox-list {
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fafafa;
+  -webkit-overflow-scrolling: touch;
+}
+.promo-checkbox-list label {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid #eee;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+  margin-bottom: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.promo-checkbox-list label:last-child {
+  border-bottom: none;
+}
+.promo-checkbox-list label:active {
+  background: #e9ecef;
+}
+.promo-checkbox-list input[type="checkbox"] {
+  margin-right: 8px;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  -webkit-user-select: auto;
+  user-select: auto;
+  -webkit-appearance: checkbox;
+  appearance: checkbox;
+}
+.promo-checkbox-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* 打印样式 */
+@media print {
+  .app-header, .tab-bar, .btn, .action-btn {
+    display: none !important;
+  }
+  .app {
+    padding-bottom: 0;
+  }
+}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>报价系统</h1>
+    </header>
+
+    <!-- 第一栏：商品导入 + 费率设置 -->
+    <section id="import" class="tab-panel">
+      <!-- 导入商品 -->
+      <div class="card">
+        <h2>导入商品表格</h2>
+        <p class="hint">表格第一行需包含：编号、品名、型号、进价、活动价、运费送装</p>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;" />
+        <button id="importBtn" class="btn primary">导入</button>
+        <div id="importLog" class="log"></div>
+      </div>
+
+      <!-- 新增商品 -->
+      <div class="card">
+        <h2>新增商品</h2>
+        <p class="hint">编号在数据库中已存在时自动带出品名，否则需手动输入品名。活动价、运费送装可留空。</p>
+        <div class="form-grid">
+          <div class="form-row">
+            <label>编号 *</label>
+            <div class="combobox-wrap">
+              <input type="text" id="npCode" placeholder="选择或输入新编号" autocomplete="off" />
+              <button type="button" class="combobox-arrow" data-target="npCode" tabindex="-1">▾</button>
+              <div class="combobox-panel" id="npCodePanel"></div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>品名 *</label>
+            <input type="text" id="npName" placeholder="商品品名" />
+          </div>
+          <div class="form-row">
+            <label>型号 *</label>
+            <div class="combobox-wrap">
+              <input type="text" id="npModel" placeholder="选择或输入新型号" autocomplete="off" />
+              <button type="button" class="combobox-arrow" data-target="npModel" tabindex="-1">▾</button>
+              <div class="combobox-panel" id="npModelPanel"></div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>进价 *</label>
+            <input type="number" id="npCost" step="0.01" min="0" placeholder="0.00" />
+          </div>
+          <div class="form-row">
+            <label>活动价</label>
+            <input type="number" id="npActivePrice" step="0.01" min="0" placeholder="可留空" />
+          </div>
+          <div class="form-row">
+            <label>运费送装</label>
+            <input type="number" id="npFreight" step="0.01" min="0" placeholder="可留空" />
+          </div>
+        </div>
+        <button id="saveNewProductBtn" class="btn primary">保存商品</button>
+        <div id="newProductLog" class="log"></div>
+      </div>
+
+      <!-- 商品统计 -->
+      <div class="card">
+        <div class="stat-row">
+          <span>已导入商品总数</span>
+          <span class="stat-num" id="productCount">0</span>
+        </div>
+      </div>
+
+      <!-- 费率设置 -->
+      <div class="card">
+        <h2>费率设置</h2>
+        <div class="form-row">
+          <label>平台扣点（%）</label>
+          <input type="number" id="platformRate" step="0.1" value="5" placeholder="如 5" />
+        </div>
+        <div class="form-row">
+          <label>销售提成（%）</label>
+          <input type="number" id="salesRate" step="0.1" value="1" placeholder="如 1" />
+        </div>
+        <button id="saveRatesBtn" class="btn primary">保存费率</button>
+        <div id="ratesLog" class="log"></div>
+        <div id="currentRates" class="promo-display" style="margin-top:8px;">平台扣点：5%，销售提成：1%</div>
+      </div>
+
+      <!-- 备份与恢复 -->
+      <div class="card">
+        <h2>备份与恢复</h2>
+        <p class="hint">备份会将所有商品数据和费率设置导出为JSON文件；恢复可从备份文件还原数据。</p>
+        <button id="backupBtn" class="btn primary">备份数据</button>
+        <input type="file" id="restoreFile" accept=".json" style="display:none;" />
+        <button id="restoreBtn" class="btn secondary">恢复数据</button>
+        <div id="backupLog" class="log"></div>
+      </div>
+
+      <!-- 重置系统 -->
+      <div class="card">
+        <h2>系统管理</h2>
+        <p class="hint">重置后将清空所有商品数据、费率设置和当前报价清单，系统恢复到初始状态。</p>
+        <button id="resetBtn" class="btn danger">重置系统</button>
+        <div id="resetLog" class="log"></div>
+      </div>
+    </section>
+
+    <!-- 第二栏：报价 -->
+    <section id="quote" class="tab-panel active">
+      <div class="card">
+        <h2>商品清单</h2>
+        <div id="addItemContainer"></div>
+        <button id="addRowBtn" class="add-row-btn">+ 添加一行</button>
+      </div>
+
+      <div class="card summary-card">
+        <h2>合计与利润</h2>
+        <div class="summary-grid">
+          <div class="summary-cell cell-cost">
+            <span class="cell-label">合计货款</span>
+            <span class="cell-value" id="sumCost">0.00</span>
+          </div>
+          <div class="summary-cell cell-cost">
+            <span class="cell-label">合计运费送装</span>
+            <input type="number" class="cell-value-input" id="sumFreight" value="0" />
+          </div>
+          <div class="summary-cell cell-fee">
+            <span class="cell-label" id="platformFeeLabel">平台扣点（5%）</span>
+            <span class="cell-value" id="platformFee">0.00</span>
+          </div>
+          <div class="summary-cell cell-fee">
+            <span class="cell-label" id="salesFeeLabel">销售提成（1%）</span>
+            <span class="cell-value" id="anchorFee">0.00</span>
+          </div>
+          <div class="summary-cell cell-amount">
+            <span class="cell-label">合计金额</span>
+            <span class="cell-value" id="sumAmount">0.00</span>
+          </div>
+          <div class="summary-cell cell-profit">
+            <span class="cell-label">剩余利润</span>
+            <span class="cell-value" id="profit">0.00</span>
+          </div>
+        </div>
+        <div class="summary-favor">
+          <label>优惠价</label>
+          <input type="number" id="favorPrice" step="0.01" placeholder="可选" />
+        </div>
+        <div class="quote-actions">
+          <button id="clearQuoteBtn" class="btn secondary">清空当前清单</button>
+          <button id="saveQuoteBtn" class="btn primary">保存清单</button>
+          <button id="showQuotationBtn" class="btn purple">生成报价清单</button>
+        </div>
+        <div id="saveQuoteLog" class="log"></div>
+      </div>
+
+      <!-- 已保存清单 -->
+      <div class="card">
+        <h2>已保存清单</h2>
+        <div id="savedQuotesList" class="saved-list">
+          <div class="empty-tip">暂无保存的清单</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部导航栏 -->
+    <nav class="tab-bar">
+      <button class="tab-btn" data-tab="import">
+        <span class="tab-icon">📦</span>
+        <span>商品管理</span>
+      </button>
+      <button class="tab-btn active" data-tab="quote">
+        <span class="tab-icon">💰</span>
+        <span>报价</span>
+      </button>
+    </nav>
+
+    <!-- 报价清单全屏弹窗 -->
+    <div id="quotationModal" class="modal">
+      <div class="modal-header">
+        <h2>报价清单</h2>
+        <button class="modal-close" id="closeQuotationModal">&times;</button>
+      </div>
+      <div class="modal-content">
+        <div id="quotationContent">
+          <div class="empty-tip">暂无报价清单，请先在「报价」栏添加商品</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+// ===================== db.js =====================
+// 根据当前目录路径生成唯一数据库名，实现同域名下不同目录的数据隔离
+const DB_NAME = (function () {
+  // 去掉末尾文件名，仅保留目录路径
+  let path = location.pathname.replace(/\/[^\/]*$/, '');
+  // 去掉开头的 /
+  path = path.replace(/^\//, '');
+  // 将目录分隔符 / 替换为 _
+  path = path.replace(/\//g, '_');
+  // 限制长度避免数据库名过长
+  if (path.length > 50) path = path.slice(0, 50);
+  return path ? 'AnchorQuoteDB_' + path : 'AnchorQuoteDB';
+})();
+const DB_VERSION = 2;
+const STORE_PRODUCTS = 'products';
+const STORE_PROMO = 'promo';
+const STORE_SAVED_QUOTES = 'savedQuotes';
+
+let db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => { db = req.result; resolve(db); };
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_PRODUCTS)) {
+        const store = d.createObjectStore(STORE_PRODUCTS, { keyPath: 'id' });
+        store.createIndex('code', 'code', { unique: false });
+        store.createIndex('codeModel', ['code', 'model'], { unique: true });
+      }
+      if (!d.objectStoreNames.contains(STORE_PROMO)) {
+        d.createObjectStore(STORE_PROMO, { keyPath: 'key' });
+      }
+      if (!d.objectStoreNames.contains(STORE_SAVED_QUOTES)) {
+        d.createObjectStore(STORE_SAVED_QUOTES, { keyPath: 'id' });
+      }
+    };
+  });
+}
+
+function getStore(name, mode = 'readonly') {
+  if (!db) throw new Error('数据库未打开');
+  return db.transaction(name, mode).objectStore(name);
+}
+
+function putProduct(product) {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PRODUCTS, 'readwrite').put(product);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getAllProducts() {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PRODUCTS).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getProductsByCode(code) {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PRODUCTS).index('code').getAll(code);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getProductByCodeModel(code, model) {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PRODUCTS).index('codeModel').get([code, model]);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function clearProducts() {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PRODUCTS, 'readwrite').clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function clearPromo() {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PROMO, 'readwrite').clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function saveRates(rates) {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PROMO, 'readwrite').put({ key: 'rates', ...rates });
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getRates() {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PROMO).get('rates');
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function deleteProduct(id) {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_PRODUCTS, 'readwrite').delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function saveQuoteToDB(quote) {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_SAVED_QUOTES, 'readwrite').put(quote);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function getAllSavedQuotes() {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_SAVED_QUOTES).getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function deleteSavedQuote(id) {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_SAVED_QUOTES, 'readwrite').delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function clearSavedQuotes() {
+  return new Promise((resolve, reject) => {
+    const req = getStore(STORE_SAVED_QUOTES, 'readwrite').clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// ===================== app.js =====================
+let allProducts = [];
+let quoteItems = [];
+let lastSelectedCode = null; // 记录餐桌行上次选择的编号
+let freightOverridden = false; // 运费送装是否被用户手动修改
+
+// 初始化
+document.addEventListener('DOMContentLoaded', async () => {
+  await openDB();
+  await loadProducts();
+  await loadRates();
+  await loadSavedQuotes();
+  setupTabs();
+  setupImport();
+  setupNewProduct();
+  setupRates();
+  setupQuote();
+  setupBackupRestore();
+  setupReset();
+  setupInputScrollFix();
+});
+
+// 移动端输入框被键盘遮挡的修复
+function setupInputScrollFix() {
+  // 聚焦时延迟滚动到可见区域（等待键盘弹出）
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA' && el.tagName !== 'SELECT') return;
+    setTimeout(() => {
+      el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 350);
+  });
+
+  // 使用 visualViewport API 应对键盘弹出导致的视口变化
+  if (window.visualViewport) {
+    let resizeTimer;
+    window.visualViewport.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const active = document.activeElement;
+        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) {
+          const rect = active.getBoundingClientRect();
+          const viewportHeight = window.visualViewport.height;
+          // 如果元素底部超出可视区域，滚动到居中
+          if (rect.bottom > viewportHeight - 20 || rect.top < 0) {
+            active.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }
+        }
+      }, 100);
+    });
+  }
+}
+
+// 标签切换
+function setupTabs() {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // 报价清单弹窗
+  const modal = document.getElementById('quotationModal');
+  const closeBtn = document.getElementById('closeQuotationModal');
+  closeBtn.addEventListener('click', () => {
+    modal.classList.remove('active');
+  });
+
+  // 监听系统返回键/手势返回，关闭弹窗
+  window.addEventListener('popstate', (e) => {
+    if (modal.classList.contains('active')) {
+      e.preventDefault();
+      modal.classList.remove('active');
+      // 阻止默认返回行为，保持在当前页面
+      history.pushState({ modal: true }, '', location.href);
+    }
+  });
+}
+
+// 加载商品
+async function loadProducts() {
+  allProducts = await getAllProducts();
+  updateProductCount();
+  updateCodeDatalist();
+  // 通知新增商品表单刷新编号下拉列表
+  document.dispatchEvent(new Event('productsUpdated'));
+}
+
+// 更新商品总数
+function updateProductCount() {
+  document.getElementById('productCount').textContent = allProducts.length;
+}
+
+// 更新编号下拉（动态行）
+function updateCodeDatalist() {
+  const codes = [...new Set(allProducts.map(p => p.code))].sort();
+  // 更新所有动态行的编号下拉
+  document.querySelectorAll('#addItemContainer .row-code').forEach(sel => {
+    const currentVal = sel.value;
+    sel.innerHTML = '<option value="">选择</option>';
+    codes.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      sel.appendChild(opt);
+    });
+    if (codes.includes(currentVal)) {
+      sel.value = currentVal;
+    }
+    // 恢复编号后重新拉取型号列表
+    if (sel.value) {
+      sel.dispatchEvent(new Event('change'));
+    }
+  });
+}
+
+// 导入
+function setupImport() {
+  const importBtn = document.getElementById('importBtn');
+  const fileInput = document.getElementById('fileInput');
+  const log = document.getElementById('importLog');
+
+  importBtn.addEventListener('click', () => {
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      if (rows.length < 2) {
+        showLog(log, '表格数据为空或格式不正确', 'error');
+        return;
+      }
+      const headers = rows[0].map(h => String(h).trim());
+      const required = ['编号', '品名', '型号', '进价', '活动价', '运费送装'];
+      const missing = required.filter(r => !headers.includes(r));
+      if (missing.length > 0) {
+        showLog(log, '缺少列：' + missing.join('、'), 'error');
+        return;
+      }
+      const idx = {
+        code: headers.indexOf('编号'),
+        name: headers.indexOf('品名'),
+        model: headers.indexOf('型号'),
+        cost: headers.indexOf('进价'),
+        activePrice: headers.indexOf('活动价'),
+        freight: headers.indexOf('运费送装')
+      };
+
+      const codeNameMap = new Map();
+      const toImport = [];
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r[idx.code]) continue;
+        const code = String(r[idx.code]).trim();
+        const name = String(r[idx.name] || '').trim();
+        if (codeNameMap.has(code) && codeNameMap.get(code) !== name) {
+          showLog(log, `表格中存在编号"${code}"对应不同品名的数据，请修正后再导入`, 'error');
+          return;
+        }
+        codeNameMap.set(code, name);
+        toImport.push({
+          code,
+          name,
+          model: String(r[idx.model] || '').trim(),
+          cost: parseFloat(r[idx.cost]) || 0,
+          activePrice: parseFloat(r[idx.activePrice]) || 0,
+          freight: parseFloat(r[idx.freight]) || 0
+        });
+      }
+
+      // 覆盖逻辑：同编号+同型号覆盖
+      for (const item of toImport) {
+        const existing = await getProductByCodeModel(item.code, item.model);
+        const id = existing ? existing.id : `${item.code}_${item.model}`;
+        await putProduct({ id, ...item });
+      }
+
+      await loadProducts();
+      showLog(log, `成功导入 ${toImport.length} 条商品`, 'success');
+      fileInput.value = '';
+    } catch (err) {
+      showLog(log, '导入失败：' + err.message, 'error');
+    }
+  });
+}
+
+// 新增商品
+function setupNewProduct() {
+  const codeInput = document.getElementById('npCode');
+  const nameInput = document.getElementById('npName');
+  const modelInput = document.getElementById('npModel');
+  const costInput = document.getElementById('npCost');
+  const activePriceInput = document.getElementById('npActivePrice');
+  const freightInput = document.getElementById('npFreight');
+  const saveBtn = document.getElementById('saveNewProductBtn');
+  const log = document.getElementById('newProductLog');
+
+  // 编号联动品名：已存在自动带出并锁定，不存在则手动输入
+  async function syncNameByCode() {
+    const code = codeInput.value.trim();
+    // 编号变化时清空型号与价格字段，避免与旧编号错配
+    modelInput.value = '';
+    costInput.value = '';
+    activePriceInput.value = '';
+    freightInput.value = '';
+    // 编号变化，清除遗留的带出提示
+    log.textContent = '';
+    log.className = 'log';
+    if (!code) {
+      nameInput.value = '';
+      nameInput.removeAttribute('readonly');
+      nameInput.placeholder = '商品品名';
+      return;
+    }
+    const products = await getProductsByCode(code);
+    if (products.length > 0) {
+      nameInput.value = products[0].name || '';
+      nameInput.setAttribute('readonly', 'readonly');
+      nameInput.placeholder = '';
+    } else {
+      nameInput.value = '';
+      nameInput.removeAttribute('readonly');
+      nameInput.placeholder = '该编号不存在，请输入品名';
+    }
+    // 刷新型号下拉选项为当前编号下的所有型号
+    updateModelList(products);
+  }
+
+  // 缓存当前编号下的商品列表（供下拉面板使用）
+  let currentCodeProducts = [];
+
+  // 刷新型号下拉面板：当前编号下的所有型号
+  function updateModelList(products) {
+    currentCodeProducts = products || [];
+    const panel = document.getElementById('npModelPanel');
+    panel.innerHTML = '';
+    if (currentCodeProducts.length === 0) {
+      panel.innerHTML = '<div class="combobox-empty">暂无型号</div>';
+      return;
+    }
+    currentCodeProducts.forEach(p => {
+      const opt = document.createElement('div');
+      opt.className = 'combobox-option';
+      opt.textContent = p.model;
+      opt.addEventListener('click', () => {
+        modelInput.value = p.model;
+        closeAllComboboxPanels();
+        syncPriceByModel();
+      });
+      panel.appendChild(opt);
+    });
+  }
+
+  // 刷新编号下拉面板：数据库中所有已有编号
+  function updateCodeList() {
+    const panel = document.getElementById('npCodePanel');
+    panel.innerHTML = '';
+    const codes = [...new Set(allProducts.map(p => p.code))].sort();
+    if (codes.length === 0) {
+      panel.innerHTML = '<div class="combobox-empty">暂无编号</div>';
+      return;
+    }
+    codes.forEach(c => {
+      const opt = document.createElement('div');
+      opt.className = 'combobox-option';
+      opt.textContent = c;
+      opt.addEventListener('click', () => {
+        codeInput.value = c;
+        closeAllComboboxPanels();
+        syncNameByCode();
+      });
+      panel.appendChild(opt);
+    });
+  }
+
+  // 关闭所有下拉面板
+  function closeAllComboboxPanels() {
+    document.querySelectorAll('.combobox-panel').forEach(p => p.classList.remove('open'));
+  }
+
+  // 下拉箭头点击：切换面板显示
+  document.querySelectorAll('.combobox-arrow').forEach(arrow => {
+    arrow.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetId = arrow.dataset.target;
+      const panel = (targetId === 'npCode')
+        ? document.getElementById('npCodePanel')
+        : document.getElementById('npModelPanel');
+      const isOpen = panel.classList.contains('open');
+      closeAllComboboxPanels();
+      if (!isOpen) {
+        panel.classList.add('open');
+      }
+    });
+  });
+
+  // 点击页面其他区域关闭下拉面板
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.combobox-wrap')) {
+      closeAllComboboxPanels();
+    }
+  });
+
+  // 型号联动价格：编号+型号均已存在时，自动带出进价/活动价/运费送装，保存将覆盖
+  async function syncPriceByModel() {
+    const code = codeInput.value.trim();
+    const model = modelInput.value.trim();
+    if (!code || !model) {
+      return;
+    }
+    const existing = await getProductByCodeModel(code, model);
+    if (existing) {
+      costInput.value = existing.cost != null ? existing.cost : '';
+      // 活动价、运费送装可空：0 视为未设置，显示为空
+      activePriceInput.value = (existing.activePrice && existing.activePrice > 0) ? existing.activePrice : '';
+      freightInput.value = (existing.freight && existing.freight > 0) ? existing.freight : '';
+      // 持久提示：不自动消失，保留至用户点击保存按钮
+      log.textContent = '该商品已存在，已带出原信息，保存将覆盖';
+      log.className = 'log success';
+    } else {
+      // 当前编号+型号不重复，清空带出的价格信息并清除提示
+      costInput.value = '';
+      activePriceInput.value = '';
+      freightInput.value = '';
+      log.textContent = '';
+      log.className = 'log';
+    }
+  }
+
+  codeInput.addEventListener('change', syncNameByCode);
+  codeInput.addEventListener('blur', syncNameByCode);
+  modelInput.addEventListener('change', syncPriceByModel);
+  modelInput.addEventListener('blur', syncPriceByModel);
+
+  saveBtn.addEventListener('click', async () => {
+    const code = codeInput.value.trim();
+    const name = nameInput.value.trim();
+    const model = modelInput.value.trim();
+    const cost = parseFloat(costInput.value);
+    if (!code) {
+      showLog(log, '请输入编号', 'error');
+      return;
+    }
+    if (!name) {
+      showLog(log, '请输入品名', 'error');
+      return;
+    }
+    if (!model) {
+      showLog(log, '请输入型号', 'error');
+      return;
+    }
+    if (isNaN(cost) || cost < 0) {
+      showLog(log, '请输入正确的进价', 'error');
+      return;
+    }
+    const activePriceRaw = activePriceInput.value;
+    const freightRaw = freightInput.value;
+    const activePrice = activePriceRaw === '' ? 0 : (parseFloat(activePriceRaw) || 0);
+    const freight = freightRaw === '' ? 0 : (parseFloat(freightRaw) || 0);
+
+    try {
+      const existing = await getProductByCodeModel(code, model);
+      const id = existing ? existing.id : `${code}_${model}`;
+      const isUpdate = !!existing;
+      await putProduct({
+        id,
+        code,
+        name,
+        model,
+        cost,
+        activePrice,
+        freight
+      });
+      await loadProducts();
+      // 保存后刷新编号下拉列表
+      updateCodeList();
+      updateModelList([]);
+      // 保存后重置表单
+      codeInput.value = '';
+      nameInput.value = '';
+      nameInput.removeAttribute('readonly');
+      nameInput.placeholder = '商品品名';
+      modelInput.value = '';
+      costInput.value = '';
+      activePriceInput.value = '';
+      freightInput.value = '';
+      showLog(log, isUpdate ? `已更新商品：${code} ${model}` : `已新增商品：${code} ${model}`, 'success');
+    } catch (err) {
+      showLog(log, '保存失败：' + err.message, 'error');
+    }
+  });
+
+  // 初始化编号下拉列表，并在商品数据变化时（导入/新增）刷新
+  updateCodeList();
+  document.addEventListener('productsUpdated', updateCodeList);
+}
+
+// 费率设置
+let platformRate = 5;
+let salesRate = 1;
+
+function setupRates() {
+  const saveBtn = document.getElementById('saveRatesBtn');
+  const log = document.getElementById('ratesLog');
+
+  saveBtn.addEventListener('click', async () => {
+    const pRate = parseFloat(document.getElementById('platformRate').value);
+    const sRate = parseFloat(document.getElementById('salesRate').value);
+    if (isNaN(pRate) || pRate < 0 || isNaN(sRate) || sRate < 0) {
+      showLog(log, '费率不能为负数', 'error');
+      return;
+    }
+    platformRate = pRate;
+    salesRate = sRate;
+    await saveRates({ platformRate: pRate, salesRate: sRate });
+    document.getElementById('platformFeeLabel').textContent = '平台扣点（' + pRate + '%）';
+    document.getElementById('salesFeeLabel').textContent = '销售提成（' + sRate + '%）';
+    document.getElementById('currentRates').textContent = '平台扣点：' + pRate + '%，销售提成：' + sRate + '%';
+    recalcQuote();
+    showLog(log, '费率已保存', 'success');
+  });
+}
+
+async function loadRates() {
+  const data = await getRates();
+  if (data) {
+    platformRate = data.platformRate != null ? data.platformRate : 5;
+    salesRate = data.salesRate != null ? data.salesRate : 1;
+    document.getElementById('platformRate').value = platformRate;
+    document.getElementById('salesRate').value = salesRate;
+  }
+  // 初始化时更新费率标签
+  document.getElementById('platformFeeLabel').textContent = '平台扣点（' + platformRate + '%）';
+  document.getElementById('salesFeeLabel').textContent = '销售提成（' + salesRate + '%）';
+  document.getElementById('currentRates').textContent = '平台扣点：' + platformRate + '%，销售提成：' + salesRate + '%';
+}
+
+// 备份与恢复
+function setupBackupRestore() {
+  const backupBtn = document.getElementById('backupBtn');
+  const restoreBtn = document.getElementById('restoreBtn');
+  const restoreFile = document.getElementById('restoreFile');
+  const log = document.getElementById('backupLog');
+
+  backupBtn.addEventListener('click', async () => {
+    try {
+      const products = await getAllProducts();
+      const rates = await getRates();
+      const data = { products, rates };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'anchor-quote-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showLog(log, '备份成功', 'success');
+    } catch (err) {
+      showLog(log, '备份失败：' + err.message, 'error');
+    }
+  });
+
+  restoreBtn.addEventListener('click', () => {
+    restoreFile.click();
+  });
+
+  restoreFile.addEventListener('change', async () => {
+    const file = restoreFile.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data.products || !Array.isArray(data.products)) {
+        showLog(log, '备份文件格式不正确', 'error');
+        return;
+      }
+      if (!confirm('恢复数据将覆盖当前所有商品和费率设置，是否继续？')) return;
+      await clearProducts();
+      for (const p of data.products) {
+        await putProduct(p);
+      }
+      await clearPromo();
+      if (data.rates) {
+        await saveRates({ key: 'rates', ...data.rates });
+      }
+      await loadProducts();
+      await loadRates();
+      showLog(log, `成功恢复 ${data.products.length} 条商品`, 'success');
+      restoreFile.value = '';
+    } catch (err) {
+      showLog(log, '恢复失败：' + err.message, 'error');
+    }
+  });
+}
+
+// 重置系统
+function setupReset() {
+  const resetBtn = document.getElementById('resetBtn');
+  const log = document.getElementById('resetLog');
+
+  resetBtn.addEventListener('click', async () => {
+    if (!confirm('确定要重置系统吗？将清空所有商品数据、费率设置、已保存清单和当前报价清单。')) return;
+    try {
+      await clearProducts();
+      await clearPromo();
+      await clearSavedQuotes();
+      allProducts = [];
+      quoteItems = [];
+      platformRate = 5;
+      salesRate = 1;
+      updateProductCount();
+      updateCodeDatalist();
+      renderQuoteTable();
+      recalcQuote();
+      loadSavedQuotes();
+      document.getElementById('platformRate').value = 5;
+      document.getElementById('salesRate').value = 1;
+      document.getElementById('favorPrice').value = '';
+      showLog(log, '系统已重置', 'success');
+    } catch (err) {
+      showLog(log, '重置失败：' + err.message, 'error');
+    }
+  });
+}
+
+// 报价
+function setupQuote() {
+  const addRowBtn = document.getElementById('addRowBtn');
+  const favorInput = document.getElementById('favorPrice');
+  const freightInput = document.getElementById('sumFreight');
+  const saveQuoteBtn = document.getElementById('saveQuoteBtn');
+  const saveQuoteLog = document.getElementById('saveQuoteLog');
+  const container = document.getElementById('addItemContainer');
+
+  // 运费送装手动修改：标记并重算
+  freightInput.addEventListener('input', () => {
+    freightOverridden = true;
+    recalcQuote();
+  });
+
+  // 创建一行商品输入组（信息行 + 输入行）
+  function createAddRow(skipAutoLoad) {
+    const group = document.createElement('div');
+    group.className = 'add-item-group';
+    group.innerHTML = `
+      <div class="add-item-info">
+        <span class="info-cell"><span class="info-label">品名</span><span class="info-value info-name">—</span></span>
+        <span class="info-cell"><span class="info-label">进价</span><span class="info-value info-cost">—</span></span>
+        <span class="info-cell"><span class="info-label">运费送装</span><span class="info-value info-freight">—</span></span>
+        <span class="info-cell"><span class="info-label">单件利润</span><span class="info-value info-profit profit">—</span></span>
+      </div>
+      <div class="add-item-row">
+        <select class="row-code"><option value="">编号</option></select>
+        <select class="row-model"><option value="">型号</option></select>
+        <input type="number" class="row-qty" min="0" value="1" placeholder="数量" />
+        <input type="number" class="row-price" step="0.01" min="0" placeholder="单价" />
+        <button class="row-del-btn">删除</button>
+      </div>
+    `;
+
+    const codeSel = group.querySelector('.row-code');
+    const modelSel = group.querySelector('.row-model');
+    const qtyInput = group.querySelector('.row-qty');
+    const priceInput = group.querySelector('.row-price');
+    const delBtn = group.querySelector('.row-del-btn');
+    const infoName = group.querySelector('.info-name');
+    const infoCost = group.querySelector('.info-cost');
+    const infoFreight = group.querySelector('.info-freight');
+    const infoProfit = group.querySelector('.info-profit');
+
+    // 填充编号下拉
+    const codes = [...new Set(allProducts.map(p => p.code))].sort();
+    codes.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      codeSel.appendChild(opt);
+    });
+    // 默认选中上次选择的编号
+    if (lastSelectedCode && codes.includes(lastSelectedCode)) {
+      codeSel.value = lastSelectedCode;
+    }
+
+    // 编号变化：加载型号、显示品名、清空价格信息
+    codeSel.addEventListener('change', async () => {
+      freightOverridden = false;
+      const code = codeSel.value.trim();
+      if (code) lastSelectedCode = code;
+      // 清空型号和价格（保留"型号"占位符）
+      modelSel.innerHTML = '<option value="">型号</option>';
+      priceInput.value = '';
+      infoCost.textContent = '—';
+      infoFreight.textContent = '—';
+      infoProfit.textContent = '—';
+      if (!code) {
+        infoName.textContent = '—';
+        return;
+      }
+      const products = await getProductsByCode(code);
+      // 防止异步竞态：若编号已改变则丢弃本次结果
+      if (codeSel.value.trim() !== code) return;
+      modelSel.innerHTML = '<option value="">型号</option>';
+      products.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.model;
+        opt.textContent = p.model;
+        modelSel.appendChild(opt);
+      });
+      // 显示品名
+      if (products.length > 0) {
+        infoName.textContent = products[0].name || '—';
+      } else {
+        infoName.textContent = '—';
+      }
+      // 自动选中第一个型号，触发型号change
+      if (products.length > 0) {
+        modelSel.value = products[0].model;
+        modelSel.dispatchEvent(new Event('change'));
+      }
+      recalcQuote();
+    });
+
+    // 型号变化：显示进价/运费送装、填充单价默认值、计算利润
+    modelSel.addEventListener('change', async () => {
+      freightOverridden = false;
+      const code = codeSel.value.trim();
+      const model = modelSel.value;
+      if (!code || !model) {
+        priceInput.value = '';
+        infoCost.textContent = '—';
+        infoFreight.textContent = '—';
+        infoProfit.textContent = '—';
+        recalcQuote();
+        return;
+      }
+      const product = await getProductByCodeModel(code, model);
+      // 防止异步竞态：若型号已改变则丢弃本次结果
+      if (modelSel.value !== model) return;
+      if (product) {
+        infoCost.textContent = formatMoneyNoSymbolInt(product.cost || 0);
+        infoFreight.textContent = formatMoneyNoSymbolInt(product.freight || 0);
+        // 单价默认填充活动价
+        priceInput.value = product.activePrice || '';
+      } else {
+        infoCost.textContent = '—';
+        infoFreight.textContent = '—';
+        priceInput.value = '';
+      }
+      calcRowProfit();
+      recalcQuote();
+    });
+
+    // 数量变化：重算合计
+    qtyInput.addEventListener('input', () => {
+      freightOverridden = false;
+      recalcQuote();
+    });
+
+    // 单价变化：重新计算剩余利润 + 合计
+    priceInput.addEventListener('input', () => {
+      calcRowProfit();
+      recalcQuote();
+    });
+
+    // 计算当前行剩余利润 = 单价 - 进价 - 运费送装
+    function calcRowProfit() {
+      const price = parseFloat(priceInput.value);
+      const cost = parseFloat(infoCost.textContent);
+      const freight = parseFloat(infoFreight.textContent);
+      if (!isNaN(price) && !isNaN(cost) && !isNaN(freight)) {
+        const profit = price - cost - freight;
+        infoProfit.textContent = formatMoneyNoSymbolInt(profit);
+      } else {
+        infoProfit.textContent = '—';
+      }
+    }
+
+    // 删除行（至少保留1行）
+    delBtn.addEventListener('click', () => {
+      const groups = container.querySelectorAll('.add-item-group');
+      if (groups.length <= 1) {
+        showLog(saveQuoteLog, '至少保留一行', 'error');
+        return;
+      }
+      group.remove();
+      freightOverridden = false;
+      recalcQuote();
+    });
+
+    container.appendChild(group);
+
+    // 如果有默认编号，触发change加载型号（还原时跳过，手动设置）
+    if (codeSel.value && !skipAutoLoad) {
+      codeSel.dispatchEvent(new Event('change'));
+    }
+
+    return group;
+  }
+
+  // 还原已保存清单到商品清单行（同步设置，不依赖异步事件）
+  function restoreQuoteToRows(quote) {
+    container.innerHTML = '';
+    freightOverridden = false;
+    for (const item of quote.items) {
+      const group = createAddRow(true); // 跳过自动加载
+      const codeSel = group.querySelector('.row-code');
+      const modelSel = group.querySelector('.row-model');
+      const qtyInput = group.querySelector('.row-qty');
+      const priceInput = group.querySelector('.row-price');
+      const infoName = group.querySelector('.info-name');
+      const infoCost = group.querySelector('.info-cost');
+      const infoFreight = group.querySelector('.info-freight');
+      const infoProfit = group.querySelector('.info-profit');
+
+      // 设置编号
+      codeSel.value = item.code;
+      if (item.code) lastSelectedCode = item.code;
+
+      // 从内存数据同步填充型号下拉
+      const products = allProducts.filter(p => p.code === item.code);
+      modelSel.innerHTML = '<option value="">型号</option>';
+      products.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.model;
+        opt.textContent = p.model;
+        modelSel.appendChild(opt);
+      });
+
+      // 设置品名
+      infoName.textContent = item.name || (products.length > 0 ? products[0].name : '—');
+
+      // 设置型号
+      modelSel.value = item.model;
+
+      // 设置进价、运费送装（直接从保存的数据取，不依赖异步查询）
+      infoCost.textContent = formatMoneyNoSymbolInt(item.cost || 0);
+      infoFreight.textContent = formatMoneyNoSymbolInt(item.freight || 0);
+
+      // 设置单价
+      priceInput.value = item.activePrice || '';
+
+      // 设置数量
+      qtyInput.value = item.qty;
+
+      // 计算行利润
+      const price = parseFloat(priceInput.value);
+      const cost = parseFloat(infoCost.textContent);
+      const freight = parseFloat(infoFreight.textContent);
+      if (!isNaN(price) && !isNaN(cost) && !isNaN(freight)) {
+        infoProfit.textContent = formatMoneyNoSymbolInt(price - cost - freight);
+      }
+    }
+  }
+  // 暴露还原函数供外部调用
+  restoreQuoteToRowsFn = restoreQuoteToRows;
+
+  // 添加行按钮
+  addRowBtn.addEventListener('click', () => {
+    createAddRow();
+    freightOverridden = false;
+    recalcQuote();
+  });
+
+  favorInput.addEventListener('input', recalcQuote);
+
+  // 初始化：创建第一行
+  createAddRow();
+
+  // 生成报价清单弹窗
+  const showQuotationBtn = document.getElementById('showQuotationBtn');
+  showQuotationBtn.addEventListener('click', () => {
+    renderQuotation();
+    document.getElementById('quotationModal').classList.add('active');
+    history.pushState({ modal: true }, '', location.href);
+  });
+
+  // 保存清单
+  saveQuoteBtn.addEventListener('click', async () => {
+    const items = collectQuoteItemsFromRows();
+    if (items.length === 0) {
+      showLog(saveQuoteLog, '当前清单为空，无法保存', 'error');
+      return;
+    }
+    try {
+      const savedQuotes = await getAllSavedQuotes();
+      if (savedQuotes.length >= 10) {
+        showLog(saveQuoteLog, '最多只能保存10份清单，请先删除旧的', 'error');
+        return;
+      }
+      // 弹窗输入清单名称，默认使用时间戳
+      const now = new Date();
+      const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const defaultName = `清单 ${dateStr}`;
+      const name = prompt('请输入清单名称：', defaultName);
+      if (name === null) return; // 用户取消
+      const quoteName = name.trim() || defaultName;
+      const sumAmount = items.reduce((s, i) => s + i.amount, 0);
+      const favor = parseFloat(document.getElementById('favorPrice').value);
+      const quote = {
+        id: 'quote_' + Date.now(),
+        createdAt: Date.now(),
+        name: quoteName,
+        items: items.map(i => ({ ...i })),
+        sumAmount,
+        favorPrice: (!isNaN(favor) && favor > 0) ? favor : null
+      };
+      await saveQuoteToDB(quote);
+      // 保存后清空行，回到初始状态
+      container.innerHTML = '';
+      freightOverridden = false;
+      const newGroup = createAddRow(true);
+      newGroup.querySelector('.row-code').value = '';
+      recalcQuote();
+      document.getElementById('favorPrice').value = '';
+      await loadSavedQuotes();
+      showLog(saveQuoteLog, '清单已保存', 'success');
+    } catch (err) {
+      showLog(saveQuoteLog, '保存失败：' + err.message, 'error');
+    }
+  });
+
+  // 清空当前清单（不删除已保存的）
+  const clearQuoteBtn = document.getElementById('clearQuoteBtn');
+  clearQuoteBtn.addEventListener('click', () => {
+    const items = collectQuoteItemsFromRows();
+    if (items.length === 0) {
+      showLog(saveQuoteLog, '当前清单已为空', 'error');
+      return;
+    }
+    if (!confirm('确定清空当前清单？已保存的清单不会被删除。')) return;
+    container.innerHTML = '';
+    freightOverridden = false;
+    const newGroup = createAddRow(true);
+    newGroup.querySelector('.row-code').value = '';
+    recalcQuote();
+    document.getElementById('favorPrice').value = '';
+    showLog(saveQuoteLog, '当前清单已清空', 'success');
+  });
+}
+
+function renderQuoteTable() {
+  // 报价表已移除，行直接作为清单，此处仅同步数据并重算
+  recalcQuote();
+}
+
+// 从商品清单行实时收集商品数据
+function collectQuoteItemsFromRows() {
+  const items = [];
+  const groups = document.querySelectorAll('#addItemContainer .add-item-group');
+  groups.forEach(group => {
+    const codeSel = group.querySelector('.row-code');
+    const modelSel = group.querySelector('.row-model');
+    const qtyInput = group.querySelector('.row-qty');
+    const priceInput = group.querySelector('.row-price');
+    const code = codeSel ? codeSel.value.trim() : '';
+    const model = modelSel ? modelSel.value : '';
+    const qty = parseInt(qtyInput ? qtyInput.value : '', 10);
+    if (!code || !model) return;
+    if (!qty || qty < 1) return;
+    const unitPrice = parseFloat(priceInput ? priceInput.value : '');
+    const activePrice = (!isNaN(unitPrice) && unitPrice > 0) ? unitPrice : 0;
+    const amount = activePrice * qty;
+    // 从信息行读取进价和运费送装
+    const cost = parseFloat(group.querySelector('.info-cost').textContent) || 0;
+    const freight = parseFloat(group.querySelector('.info-freight').textContent) || 0;
+    const name = group.querySelector('.info-name').textContent;
+    items.push({
+      id: Date.now() + Math.random(),
+      code,
+      name: name !== '—' ? name : '',
+      model,
+      qty,
+      cost,
+      freight,
+      activePrice,
+      amount
+    });
+  });
+  return items;
+}
+
+function recalcQuote() {
+  quoteItems = collectQuoteItemsFromRows();
+  const sumAmount = Math.floor(quoteItems.reduce((s, i) => s + i.amount, 0));
+  const sumCost = Math.floor(quoteItems.reduce((s, i) => s + i.cost * i.qty, 0));
+  // 运费送装合计 = 每行运费送装 × 数量（向下取整）
+  const calculatedFreight = Math.floor(quoteItems.reduce((s, i) => s + i.freight * i.qty, 0));
+  // 运费送装输入框：未被用户手动修改时自动填充计算值
+  const freightInput = document.getElementById('sumFreight');
+  if (!freightOverridden) {
+    freightInput.value = calculatedFreight;
+  }
+  const sumFreight = Math.floor(parseFloat(freightInput.value) || 0);
+  const favor = parseFloat(document.getElementById('favorPrice').value);
+  const base = (!isNaN(favor) && favor > 0) ? Math.floor(favor) : sumAmount;
+  const platformFee = Math.floor(base * (platformRate / 100));
+  const anchorFee = Math.floor(base * (salesRate / 100));
+  const profit = base - sumCost - sumFreight - platformFee - anchorFee;
+
+  document.getElementById('sumAmount').textContent = formatMoneyInt(sumAmount);
+  document.getElementById('sumCost').textContent = formatMoneyInt(sumCost);
+  document.getElementById('platformFeeLabel').textContent = '平台扣点（' + platformRate + '%）';
+  document.getElementById('salesFeeLabel').textContent = '销售提成（' + salesRate + '%）';
+  document.getElementById('platformFee').textContent = formatMoneyInt(platformFee);
+  document.getElementById('anchorFee').textContent = formatMoneyInt(anchorFee);
+  document.getElementById('profit').textContent = formatMoneyInt(profit);
+}
+
+// 渲染报价清单（第三栏）
+function renderQuotation() {
+  const container = document.getElementById('quotationContent');
+  const items = collectQuoteItemsFromRows();
+  if (items.length === 0) {
+    container.innerHTML = '<div class="empty-tip">暂无报价清单，请先在「报价」栏添加商品</div>';
+    return;
+  }
+  let html = '<div class="table-wrap"><table><thead><tr>';
+  html += '<th>编号</th><th>型号</th><th>数量</th><th>活动价</th><th>金额</th>';
+  html += '</tr></thead><tbody>';
+  items.forEach(item => {
+    html += `<tr>
+      <td>${escapeHtml(item.code)}</td>
+      <td>${escapeHtml(item.model)}</td>
+      <td>${item.qty}</td>
+      <td>${formatMoneyNoSymbol(item.activePrice)}</td>
+      <td>${formatMoneyNoSymbol(item.amount)}</td>
+    </tr>`;
+  });
+  html += '</tbody></table></div>';
+
+  const sumAmount = items.reduce((s, i) => s + i.amount, 0);
+  const favor = parseFloat(document.getElementById('favorPrice').value);
+
+  html += '<div class="quote-list-summary">';
+  html += `<div class="summary-row"><span>合计金额</span><span>${formatMoney(sumAmount)}</span></div>`;
+  if (!isNaN(favor) && favor > 0) {
+    html += `<div class="summary-row"><span>优惠价</span><span>${formatMoney(favor)}</span></div>`;
+  }
+  html += '</div>';
+
+  container.innerHTML = html;
+}
+
+// 加载已保存清单列表
+async function loadSavedQuotes() {
+  const container = document.getElementById('savedQuotesList');
+  const savedQuotes = await getAllSavedQuotes();
+  savedQuotes.sort((a, b) => b.createdAt - a.createdAt);
+
+  if (savedQuotes.length === 0) {
+    container.innerHTML = '<div class="empty-tip">暂无保存的清单</div>';
+    return;
+  }
+
+  container.innerHTML = '';
+  savedQuotes.forEach(quote => {
+    const date = new Date(quote.createdAt);
+    const dateStr = `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    const displayName = quote.name || `清单 ${dateStr}`;
+    const item = document.createElement('div');
+    item.className = 'saved-item';
+    item.innerHTML = `
+      <div class="saved-item-info" style="flex:1;">
+        <span class="saved-item-title">${escapeHtml(displayName)}</span>
+        <span class="saved-item-meta">${quote.items.length} 种商品</span>
+      </div>
+      <span class="saved-item-amount">${formatMoney(quote.sumAmount)}</span>
+      <button class="saved-item-rename" data-id="${quote.id}">重命名</button>
+      <button class="saved-item-delete" data-id="${quote.id}">删除</button>
+    `;
+    // 点击清单名称/金额，还原到商品清单行
+    item.querySelector('.saved-item-info').addEventListener('click', () => {
+      viewSavedQuote(quote);
+    });
+    item.querySelector('.saved-item-amount').addEventListener('click', () => {
+      viewSavedQuote(quote);
+    });
+    // 重命名按钮
+    item.querySelector('.saved-item-rename').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const newName = prompt('请输入新的清单名称：', displayName);
+      if (newName === null) return;
+      const trimmed = newName.trim();
+      if (!trimmed || trimmed === displayName) return;
+      quote.name = trimmed;
+      await saveQuoteToDB(quote);
+      await loadSavedQuotes();
+    });
+    // 删除按钮
+    item.querySelector('.saved-item-delete').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!confirm('确定删除该清单？')) return;
+      await deleteSavedQuote(quote.id);
+      await loadSavedQuotes();
+    });
+    container.appendChild(item);
+  });
+}
+
+// 查看已保存清单详情（还原到商品清单行）
+let restoreQuoteToRowsFn = null;
+
+function viewSavedQuote(quote) {
+  if (restoreQuoteToRowsFn) {
+    restoreQuoteToRowsFn(quote);
+  }
+  if (quote.favorPrice) {
+    document.getElementById('favorPrice').value = quote.favorPrice;
+  } else {
+    document.getElementById('favorPrice').value = '';
+  }
+  recalcQuote();
+}
+
+// 工具
+function showLog(el, msg, type) {
+  el.textContent = msg;
+  el.className = 'log ' + type;
+  setTimeout(() => { el.textContent = ''; el.className = 'log'; }, 4000);
+}
+
+function formatMoney(n) {
+  return '¥' + (Number(n) || 0).toFixed(2);
+}
+
+function formatMoneyNoSymbol(n) {
+  return (Number(n) || 0).toFixed(1);
+}
+
+// 向下取整显示（无小数）
+function formatMoneyInt(n) {
+  return '¥' + Math.floor(Number(n) || 0);
+}
+function formatMoneyNoSymbolInt(n) {
+  return String(Math.floor(Number(n) || 0));
+}
+
+function escapeHtml(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+  </script>
+</body>
+</html>
